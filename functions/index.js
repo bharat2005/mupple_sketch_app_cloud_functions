@@ -10,16 +10,5 @@ sgMail.setApiKey(apiKey)
 
 
 exports.sendOtp = functions.https.onCall(async(data, context) => {
-    try{
-        await sgMail.send({
-        to:"bharat.deshmukh2024@lpu.in",
-        from:"bharatvdeshm2005@gmail.com",
-        subject:"Its subject",
-        text:"Text opt 12355"
-    })
-    return {success:"email sent"}
-    } catch(e){
-        return {success:"false"}
-    }
-    
+    throw new functions.https.HttpsError("internal", "my intentional error")
 })
