@@ -207,3 +207,53 @@ const clearFeedQueue = async (userFeedRef) => {
   } while (!snapShot.empty);
 
 };
+
+exports.generateInitialFeed = onCall(async (context) => {
+    try {
+    if(!context.auth){
+        throw new HttpsError('unauthenticated', "User is not authenticated.")
+    }
+    
+    //Get fresh user
+    const userSnapShot = await db.collection("users").doc(context.auth.uid).get();
+    if(!userSnapShot.exists()){
+        throw new HttpsError('not-found',"User Doc Profile not found.")
+    }
+
+    const userId = context.auth.uid
+    const userData = userSnapShot.data();
+
+    //Get all users
+    const allUsersSnapShot = await db.collection("users").get()
+    const allUsers = allUsersSnapShot.docs.map(item => ({id: item.id, data: item.data()}))
+    const potentialCandidates = allUsers
+        .filter((candidate) => candidate.id != userId)
+        .filter((candidate) => candidate.data.college === userData.college)
+        .filter((candidate) => candidate.data.gender !== userData.gender);
+
+
+
+      //Fill the feedQueue
+      const topCandidates = potentialCandidates.slice(0, 100);
+      const batch = db.batch();
+      const feedRef = db
+        .collection("users")
+        .doc(userId)
+        .collection("feedQueue");
+
+      topCandidates.forEach((candidate) => {
+        const docRef = feedRef.doc(candidate.id);
+        batch.set(docRef, {
+          priority: Math.random(),
+          addedAt: admin.firestore.FieldValue.serverTimestamp(),
+        });
+      });
+      await batch.commit();
+      
+    } catch (e) {
+        console.log("Error at generate inita feed", e)
+        if(e instanceof HttpsError) throw e
+        throw new HttpsError('internal', `${e.message}`)
+    }
+  
+});
